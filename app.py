@@ -212,11 +212,6 @@ with st.sidebar:
     timeframe = st.selectbox(
         "TIMEFRAME",
         ["1min", "5min", "15min", "30min", "1h", "4h"]
-    )
-
-    
-   
-        url = (
     "https://api.twelvedata.com/time_series?"
     + urllib.parse.urlencode(params)
 
