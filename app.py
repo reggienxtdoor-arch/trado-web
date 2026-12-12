@@ -214,7 +214,7 @@ with st.sidebar:
         ["1min", "5min", "15min", "30min", "1h", "4h"]
     )
 
-    data_source = st.selectbox(
+    
         "MARKET DATA SOURCE",
         url = (
     "https://api.twelvedata.com/time_series?"
