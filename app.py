@@ -1,12 +1,9 @@
-              
+            
 import pandas as pd
 import numpy as np
 import time
 import plotly.graph_objects as go
 import streamlit.components.v1 as components
-        
-        st.caption("Synthetic example curve, not an account statement or performance record.")
-
     st.markdown(" ")
     c1, c2 = st.columns([1,1], gap="large")
     with c1:
