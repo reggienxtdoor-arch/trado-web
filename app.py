@@ -4,7 +4,7 @@ import numpy as np
 import time
 import plotly.graph_objects as go
 import streamlit.components.v1 as components
-        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar":False})
+        
         st.caption("Synthetic example curve, not an account statement or performance record.")
 
     st.markdown(" ")
