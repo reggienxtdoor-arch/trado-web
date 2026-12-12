@@ -216,7 +216,10 @@ with st.sidebar:
 
     data_source = st.selectbox(
         "MARKET DATA SOURCE",
-        ["Demo simulation", "Twelve Data live feed"]
+        url = (
+    "https://api.twelvedata.com/time_series?"
+    + urllib.parse.urlencode(params)
+
     )
 
     st.markdown("---")
