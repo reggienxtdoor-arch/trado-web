@@ -215,7 +215,7 @@ with st.sidebar:
     )
 
     
-        "MARKET DATA SOURCE",
+   
         url = (
     "https://api.twelvedata.com/time_series?"
     + urllib.parse.urlencode(params)
