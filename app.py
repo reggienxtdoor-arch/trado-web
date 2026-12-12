@@ -3,16 +3,18 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
-import urllib.parse
-import urllib.request
+from plotly.subplots import make_subplots
+from urllib.request import Request, urlopen
+from urllib.parse import urlencode
 import json
 import os
-from datetime import datetime, timezone
+import time
 
-# ==========================================================
-# TRADO AI V8 — MULTI-BROKER SIGNAL TERMINAL
-# Signals only | No automatic trade execution
-# ==========================================================
+# =========================================================
+# TRADO AI V8
+# Educational market analysis dashboard
+# Demo simulation + read-only Twelve Data market feed
+# =========================================================
 
 st.set_page_config(
     page_title="TRADO AI V8",
@@ -21,305 +23,147 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# ---------------- SESSION STATE ----------------
-
-if "refresh" not in st.session_state:
-    st.session_state.refresh = 0
-
-# ---------------- CINEMATIC DESIGN ----------------
+# ---------------------- DESIGN ----------------------------
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800&family=Rajdhani:wght@400;500;600;700&display=swap');
-
 .stApp {
-    background: radial-gradient(circle at top, #102d38, #071017 50%, #03070b);
-    color: #e9ffff;
-    font-family: 'Rajdhani', sans-serif;
+    background: #070b12;
+    color: #e8f3ff;
 }
-
+[data-testid="stSidebar"] {
+    background: #0b1420;
+    border-right: 1px solid #15334a;
+}
 h1, h2, h3 {
-    font-family: 'Orbitron', sans-serif !important;
+    color: #00e5ff !important;
 }
-
-section[data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #091923, #03090e);
-    border-right: 1px solid #174b58;
-}
-
-.block-container {
-    padding-top: 1.5rem;
-}
-
-.hero {
+.metric-card {
+    background: linear-gradient(135deg,#101e30,#0b1420);
+    border: 1px solid #16445c;
+    border-radius: 14px;
+    padding: 18px;
     text-align: center;
-    padding: 30px 15px;
-    border: 1px solid #176071;
-    border-radius: 18px;
-    background: linear-gradient(130deg, #0c2731, #071117, #102b34);
-    box-shadow: 0 0 30px #00e5ff20;
 }
-
-.hero-title {
-    font-family: 'Orbitron', sans-serif;
-    font-size: clamp(30px, 5vw, 55px);
-    font-weight: 800;
-    letter-spacing: 8px;
-    color: #eaffff;
-    text-shadow: 0 0 15px #00e5ff, 0 0 35px #00e5ff66;
-}
-
-.hero-subtitle {
-    color: #66dce8;
-    letter-spacing: 4px;
+.metric-label {
+    color: #8ba9bd;
     font-size: 13px;
 }
-
-.reactor {
-    width: 85px;
-    height: 85px;
-    margin: 10px auto 20px;
-    border: 3px solid #00e5ff;
-    border-radius: 50%;
-    box-shadow: 0 0 15px #00e5ff, inset 0 0 18px #00e5ff;
-    position: relative;
-    animation: spin 6s linear infinite, glow 2s ease-in-out infinite;
-}
-
-.reactor:before {
-    content: "";
-    position: absolute;
-    inset: 12px;
-    border: 3px dashed #80ffff;
-    border-radius: 50%;
-}
-
-.reactor:after {
-    content: "";
-    position: absolute;
-    inset: 29px;
-    border-radius: 50%;
-    background: #00e5ff;
-    box-shadow: 0 0 25px #00e5ff;
-}
-
-@keyframes spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-}
-
-@keyframes glow {
-    0%, 100% { filter: brightness(1); }
-    50% { filter: brightness(1.8); }
-}
-
-.metric {
-    padding: 17px;
-    border: 1px solid #19515d;
-    border-radius: 12px;
-    background: linear-gradient(145deg, #102731, #08151c);
-    box-shadow: 0 0 15px #00e5ff10;
-}
-
-.metric-label {
-    color: #80b9c3;
-    font-size: 12px;
-    letter-spacing: 2px;
-}
-
 .metric-value {
-    color: #eaffff;
-    font-family: 'Orbitron', sans-serif;
-    font-size: 23px;
-    margin-top: 8px;
+    color: #00e5ff;
+    font-size: 25px;
+    font-weight: bold;
 }
-
 .status {
-    color: #00e5a0;
-    font-family: 'Orbitron', sans-serif;
-    letter-spacing: 2px;
-    font-size: 12px;
+    color: #00e5ff;
+    font-weight: bold;
 }
-
 div.stButton > button {
-    background: linear-gradient(90deg, #006b80, #00c8d9);
-    color: white;
-    border: none;
-    border-radius: 9px;
-    font-family: 'Orbitron', sans-serif;
-    font-weight: 600;
+    background: #00bcd4;
+    color: #001018;
+    border: 0;
+    border-radius: 8px;
+    font-weight: bold;
 }
-
 div.stButton > button:hover {
-    box-shadow: 0 0 20px #00e5ff;
-}
-
-footer {
-    visibility: hidden;
+    background: #00e5ff;
+    color: #001018;
 }
 </style>
 """, unsafe_allow_html=True)
 
-# ---------------- HEADER ----------------
+# ---------------------- HEADER ----------------------------
 
 st.markdown("""
-<div class="hero">
-    <div class="reactor"></div>
-    <div class="hero-title">TRADO AI</div>
-    <div class="hero-subtitle">V8 MULTI-BROKER SIGNAL TERMINAL</div>
-    <br>
-    <div class="status">● ANALYSIS SYSTEM ONLINE</div>
+<div style="text-align:center;padding:18px 0 8px 0;">
+    <div style="font-size:48px;">⚡</div>
+    <h1 style="font-size:42px;margin:0;">TRADO AI V8</h1>
+    <p style="color:#8ba9bd;">
+        INTELLIGENT MARKET ANALYSIS SYSTEM
+    </p>
+    <p class="status">● SYSTEM ONLINE</p>
 </div>
 """, unsafe_allow_html=True)
 
-st.write("")
+# ---------------------- SIDEBAR ---------------------------
 
-# ---------------- SIDEBAR ----------------
+st.sidebar.markdown("# ⚡ TRADO CONTROL")
 
-with st.sidebar:
-    st.markdown("## ⚡ TRADO CONTROL")
+account_mode = st.sidebar.selectbox(
+    "Analysis Mode",
+    ["Demo Analysis", "Live Market Data"]
+)
 
-    account_mode = st.selectbox(
-        "ANALYSIS MODE",
-        ["Demo analysis", "Live market analysis"]
-    )
-
-    broker = st.selectbox(
-        "BROKER / PLATFORM",
-        [
-            "Exness",
-            "MetaTrader 5",
-            "Binance",
-            "Deriv",
-            "IC Markets",
-            "Other broker"
-        ]
-    )
-
-    market = st.selectbox(
-        "SELECT MARKET",
-        [
-            "EUR/USD",
-            "GBP/USD",
-            "USD/JPY",
-            "XAU/USD",
-            "WTI/USD",
-            "BTC/USD",
-            "ETH/USD"
-        ]
-    )
-
-    timeframe = st.selectbox(
-        "TIMEFRAME",
-        ["1min", "5min", "15min", "30min", "1h", "4h"]
-    "https://api.twelvedata.com/time_series?"
-    + urllib.parse.urlencode(params)
-
-    )
-
-    st.markdown("---")
-    st.markdown("### STRATEGY ENGINE")
-
-    selected_strategies = []
-
-    strategy_names = [
-        "Moving Average crossover",
-        "RSI",
-        "MACD",
-        "Bollinger Bands",
-        "Support and resistance",
-        "Breakout",
-        "Trend following"
+broker = st.sidebar.selectbox(
+    "Broker / Platform",
+    [
+        "Exness",
+        "MetaTrader 5",
+        "IC Markets",
+        "Deriv",
+        "Binance",
+        "Other"
     ]
+)
 
-    for strategy in strategy_names:
-        if st.checkbox(strategy, value=True, key=strategy):
-            selected_strategies.append(strategy)
+symbol = st.sidebar.selectbox(
+    "Market",
+    [
+        "EUR/USD",
+        "GBP/USD",
+        "USD/JPY",
+        "XAU/USD",
+        "BTC/USD",
+        "ETH/USD"
+    ]
+)
 
-    st.markdown("---")
+timeframe = st.sidebar.selectbox(
+    "Timeframe",
+    [
+        "1min",
+        "5min",
+        "15min",
+        "30min",
+        "1h",
+        "4h"
+    ],
+    index=2
+)
 
-    if st.button("⟳ REFRESH ANALYSIS", use_container_width=True):
-        st.session_state.refresh += 1
-        st.rerun()
+data_source = st.sidebar.radio(
+    "Market Data Source",
+    [
+        "Demo Simulation",
+        "Twelve Data API"
+    ]
+)
 
-    st.markdown("---")
-    st.caption("TRADO AI V8")
-    st.caption("Signals only — no trade execution.")
-    st.caption("Broker passwords are never requested.")
+st.sidebar.markdown("---")
+st.sidebar.markdown("### ANALYSIS ENGINES")
 
-# ---------------- MARKET SYMBOLS ----------------
-
-SYMBOLS = {
-    "EUR/USD": "EUR/USD",
-    "GBP/USD": "GBP/USD",
-    "USD/JPY": "USD/JPY",
-    "XAU/USD": "XAU/USD",
-    "WTI/USD": "WTI/USD",
-    "BTC/USD": "BTC/USD",
-    "ETH/USD": "ETH/USD"
+strategies = {
+    "Moving Average": st.sidebar.checkbox(
+        "Moving Average Crossover", True
+    ),
+    "RSI": st.sidebar.checkbox("RSI", True),
+    "MACD": st.sidebar.checkbox("MACD", True),
+    "Bollinger Bands": st.sidebar.checkbox(
+        "Bollinger Bands", True
+    ),
+    "Support & Resistance": st.sidebar.checkbox(
+        "Support & Resistance", True
+    ),
+    "Breakout": st.sidebar.checkbox("Breakout", True),
+    "Trend Following": st.sidebar.checkbox(
+        "Trend Following", True
+    )
 }
 
-BASE_PRICES = {
-    "EUR/USD": 1.08,
-    "GBP/USD": 1.27,
-    "USD/JPY": 150.0,
-    "XAU/USD": 2650.0,
-    "WTI/USD": 70.0,
-    "BTC/USD": 95000.0,
-    "ETH/USD": 3500.0
-}
+st.sidebar.markdown("---")
+st.sidebar.caption("TRADO AI V8 | Educational analytics only")
 
-# ---------------- DEMO DATA ----------------
-
-def create_demo_data(symbol, interval, count, refresh):
-    seed = (
-        sum(ord(c) for c in symbol)
-        + sum(ord(c) for c in interval)
-        + refresh
-    )
-
-    rng = np.random.default_rng(seed)
-    base = BASE_PRICES[symbol]
-
-    volatility = base * 0.001
-    changes = rng.normal(0, volatility, count)
-
-    close = base + np.cumsum(changes)
-    open_price = np.concatenate(([base], close[:-1]))
-
-    high = np.maximum(open_price, close) + rng.uniform(
-        0, volatility, count
-    )
-
-    low = np.minimum(open_price, close) - rng.uniform(
-        0, volatility, count
-    )
-
-    minutes = {
-        "1min": 1,
-        "5min": 5,
-        "15min": 15,
-        "30min": 30,
-        "1h": 60,
-        "4h": 240
-    }[interval]
-
-    dates = pd.date_range(
-        end=pd.Timestamp.now(tz="UTC"),
-        periods=count,
-        freq=f"{minutes}min"
-    )
-
-    return pd.DataFrame({
-        "time": dates,
-        "open": open_price,
-        "high": high,
-        "low": low,
-        "close": close,
-        "volume": rng.integers(100, 2000, count)
-    })
-
-# ---------------- TWELVE DATA LIVE FEED ----------------
+# ---------------------- API KEY ---------------------------
 
 def get_api_key():
     try:
@@ -329,592 +173,488 @@ def get_api_key():
     except Exception:
         pass
 
-    return os.getenv("TWELVE_DATA_API_KEY", "")
+    return os.environ.get("TWELVE_DATA_API_KEY", "")
 
 
-def get_live_data(symbol, interval, count=100):
-    api_key = get_api_key()
+# ---------------------- DEMO DATA -------------------------
 
-    if not api_key:
-        raise ValueError(
-            "Twelve Data API key is missing. "
-            "Add TWELVE_DATA_API_KEY to Streamlit secrets."
-        )
+def generate_demo_data(count=150):
+    np.random.seed(int(time.time()) % 100000)
 
-    params = {
-        "symbol": SYMBOLS[symbol],
-        "interval": interval,
-        "outputsize": count,
+    changes = np.random.normal(0, 0.0015, count)
+    prices = 1.10 * np.exp(np.cumsum(changes))
+
+    close = prices
+    open_prices = np.concatenate(
+        ([prices[0]], prices[:-1])
+    )
+
+    high = np.maximum(open_prices, close) + np.random.uniform(
+        0.0001, 0.0010, count
+    )
+
+    low = np.minimum(open_prices, close) - np.random.uniform(
+        0.0001, 0.0010, count
+    )
+
+    volume = np.random.randint(100, 1000, count)
+
+    dates = pd.date_range(
+        end=pd.Timestamp.now(),
+        periods=count,
+        freq="15min"
+    )
+
+    return pd.DataFrame({
+        "datetime": dates,
+        "open": open_prices,
+        "high": high,
+        "low": low,
+        "close": close,
+        "volume": volume
+    })
+
+
+# ---------------------- LIVE DATA ------------------------
+
+@st.cache_data(ttl=60)
+def get_live_data(selected_symbol, selected_timeframe, api_key):
+    parameters = {
+        "symbol": selected_symbol,
+        "interval": selected_timeframe,
+        "outputsize": 150,
         "apikey": api_key,
         "timezone": "UTC"
     }
 
     url = (
         "https://api.twelvedata.com/time_series?"
-        + urllib.parse.urlencode(params)
+        + urlencode(parameters)
     )
 
-    request = urllib.request.Request(
+    request = Request(
         url,
-        headers={"User-Agent": "TRADO-AI/8.0"}
+        headers={"User-Agent": "TRADO-AI-V8"}
     )
 
-    with urllib.request.urlopen(request, timeout=20) as response:
+    with urlopen(request, timeout=20) as response:
         result = json.loads(response.read().decode("utf-8"))
 
     if "values" not in result:
         message = result.get(
             "message",
-            result.get("code", "Unknown API error")
+            result.get("status", "Unknown API error")
         )
         raise ValueError(str(message))
 
     df = pd.DataFrame(result["values"])
 
-    df = df.rename(columns={
-        "datetime": "time",
-        "open": "open",
-        "high": "high",
-        "low": "low",
-        "close": "close",
-        "volume": "volume"
-    })
-
-    for column in ["open", "high", "low", "close"]:
-        df[column] = pd.to_numeric(df[column], errors="coerce")
-
-    if "volume" not in df.columns:
-        df["volume"] = 0
-
-    df["volume"] = pd.to_numeric(
-        df["volume"], errors="coerce"
-    ).fillna(0)
-
-    df["time"] = pd.to_datetime(
-        df["time"], utc=True, errors="coerce"
+    df["datetime"] = pd.to_datetime(
+        df["datetime"],
+        errors="coerce"
     )
 
-    df = df.dropna(
-        subset=["time", "open", "high", "low", "close"]
-    )
+    for column in ["open", "high", "low", "close", "volume"]:
+        if column in df.columns:
+            df[column] = pd.to_numeric(
+                df[column],
+                errors="coerce"
+            )
+        else:
+            df[column] = 0
 
-    df = df.sort_values("time").reset_index(drop=True)
-
-    if len(df) < 30:
-        raise ValueError("Not enough price data returned.")
+    df = df.dropna(subset=["datetime", "close"])
+    df = df.sort_values("datetime").reset_index(drop=True)
 
     return df
 
-# ---------------- INDICATORS ----------------
+
+# ---------------------- LOAD MARKET DATA -----------------
+
+st.markdown("## MARKET COMMAND CENTRE")
+
+try:
+    if data_source == "Twelve Data API":
+        api_key = get_api_key()
+
+        if not api_key:
+            st.error(
+                "API key missing. Add TWELVE_DATA_API_KEY "
+                "to your Streamlit Secrets."
+            )
+            st.stop()
+
+        market_data = get_live_data(
+            symbol,
+            timeframe,
+            api_key
+        )
+
+        data_status = "LIVE READ-ONLY DATA"
+
+    else:
+        market_data = generate_demo_data()
+        data_status = "DEMO SIMULATION"
+
+except Exception as error:
+    st.error(f"Market data could not be loaded: {error}")
+    st.info(
+        "Check your API key, internet connection, "
+        "symbol and API usage limits."
+    )
+    st.stop()
+
+if len(market_data) < 30:
+    st.error("Not enough market data for reliable indicator calculations.")
+    st.stop()
+
+# ---------------------- INDICATORS ------------------------
 
 def calculate_indicators(df):
     df = df.copy()
 
-    close = df["close"]
+    df["SMA20"] = df["close"].rolling(20).mean()
+    df["SMA50"] = df["close"].rolling(50).mean()
 
-    df["MA9"] = close.rolling(9).mean()
-    df["MA21"] = close.rolling(21).mean()
-    df["MA50"] = close.rolling(50).mean()
-
-    # RSI
-    delta = close.diff()
-
-    gain = delta.clip(lower=0)
-    loss = -delta.clip(upper=0)
-
-    avg_gain = gain.ewm(
-        alpha=1/14,
-        min_periods=14,
-        adjust=False
+    df["EMA12"] = df["close"].ewm(
+        span=12, adjust=False
     ).mean()
 
-    avg_loss = loss.ewm(
-        alpha=1/14,
-        min_periods=14,
-        adjust=False
+    df["EMA26"] = df["close"].ewm(
+        span=26, adjust=False
     ).mean()
 
-    rs = avg_gain / avg_loss.replace(0, np.nan)
+    df["MACD"] = df["EMA12"] - df["EMA26"]
 
-    df["RSI"] = (
-        100 - (100 / (1 + rs))
-    ).fillna(50)
-
-    # MACD
-    ema12 = close.ewm(span=12, adjust=False).mean()
-    ema26 = close.ewm(span=26, adjust=False).mean()
-
-    df["MACD"] = ema12 - ema26
     df["MACD_SIGNAL"] = df["MACD"].ewm(
         span=9, adjust=False
     ).mean()
 
-    # Bollinger Bands
-    middle = close.rolling(20).mean()
-    deviation = close.rolling(20).std()
+    delta = df["close"].diff()
 
-    df["BB_UPPER"] = middle + (2 * deviation)
-    df["BB_LOWER"] = middle - (2 * deviation)
+    gains = delta.clip(lower=0)
+    losses = -delta.clip(upper=0)
 
-    # Support and resistance
-    df["SUPPORT"] = df["low"].rolling(20).min()
+    average_gain = gains.rolling(14).mean()
+    average_loss = losses.rolling(14).mean()
+
+    relative_strength = (
+        average_gain / average_loss.replace(0, np.nan)
+    )
+
+    df["RSI"] = 100 - (
+        100 / (1 + relative_strength)
+    )
+
+    df["RSI"] = df["RSI"].fillna(50)
+
+    df["BB_MIDDLE"] = df["close"].rolling(20).mean()
+    deviation = df["close"].rolling(20).std()
+
+    df["BB_UPPER"] = df["BB_MIDDLE"] + (2 * deviation)
+    df["BB_LOWER"] = df["BB_MIDDLE"] - (2 * deviation)
+
     df["RESISTANCE"] = df["high"].rolling(20).max()
-
-    # Breakout reference: previous 20 completed bars
-    df["PREV_HIGH"] = df["high"].shift(1).rolling(20).max()
-    df["PREV_LOW"] = df["low"].shift(1).rolling(20).min()
+    df["SUPPORT"] = df["low"].rolling(20).min()
 
     return df
 
-# ---------------- STRATEGY ENGINE ----------------
 
-def evaluate_strategies(df, active_strategies):
-    latest = df.iloc[-1]
-    previous = df.iloc[-2]
+market_data = calculate_indicators(market_data)
 
-    results = []
+latest = market_data.iloc[-1]
+previous = market_data.iloc[-2]
 
-    def add(name, direction, reason):
-        results.append({
-            "Strategy": name,
-            "Condition": direction,
-            "Explanation": reason
-        })
+current_price = float(latest["close"])
+previous_price = float(previous["close"])
 
-    if "Moving Average crossover" in active_strategies:
-        if latest["MA9"] > latest["MA21"]:
-            add(
-                "Moving Average crossover",
-                "Bullish",
-                "MA 9 is above MA 21."
-            )
-        elif latest["MA9"] < latest["MA21"]:
-            add(
-                "Moving Average crossover",
-                "Bearish",
-                "MA 9 is below MA 21."
-            )
-        else:
-            add(
-                "Moving Average crossover",
-                "Neutral",
-                "Moving averages are close together."
-            )
+price_change = (
+    (current_price - previous_price)
+    / previous_price * 100
+) if previous_price else 0
 
-    if "RSI" in active_strategies:
-        rsi = latest["RSI"]
-
-        if rsi < 30:
-            add("RSI", "Bullish", "RSI is below 30.")
-        elif rsi > 70:
-            add("RSI", "Bearish", "RSI is above 70.")
-        else:
-            add("RSI", "Neutral", "RSI is between 30 and 70.")
-
-    if "MACD" in active_strategies:
-        if latest["MACD"] > latest["MACD_SIGNAL"]:
-            add("MACD", "Bullish", "MACD is above its signal line.")
-        elif latest["MACD"] < latest["MACD_SIGNAL"]:
-            add("MACD", "Bearish", "MACD is below its signal line.")
-        else:
-            add("MACD", "Neutral", "MACD lines are aligned.")
-
-    if "Bollinger Bands" in active_strategies:
-        if latest["close"] < latest["BB_LOWER"]:
-            add(
-                "Bollinger Bands",
-                "Bullish",
-                "Price is below the lower band."
-            )
-        elif latest["close"] > latest["BB_UPPER"]:
-            add(
-                "Bollinger Bands",
-                "Bearish",
-                "Price is above the upper band."
-            )
-        else:
-            add(
-                "Bollinger Bands",
-                "Neutral",
-                "Price is inside the bands."
-            )
-
-    if "Support and resistance" in active_strategies:
-        support = latest["SUPPORT"]
-        resistance = latest["RESISTANCE"]
-        price = latest["close"]
-
-        distance_support = abs(price - support) / max(abs(price), 1e-10)
-        distance_resistance = abs(resistance - price) / max(abs(price), 1e-10)
-
-        if distance_support < 0.002:
-            add(
-                "Support and resistance",
-                "Bullish",
-                "Price is near the calculated support area."
-            )
-        elif distance_resistance < 0.002:
-            add(
-                "Support and resistance",
-                "Bearish",
-                "Price is near the calculated resistance area."
-            )
-        else:
-            add(
-                "Support and resistance",
-                "Neutral",
-                "Price is between the calculated levels."
-            )
-
-    if "Breakout" in active_strategies:
-        if latest["close"] > latest["PREV_HIGH"]:
-            add(
-                "Breakout",
-                "Bullish",
-                "Price is above the previous 20-bar high."
-            )
-        elif latest["close"] < latest["PREV_LOW"]:
-            add(
-                "Breakout",
-                "Bearish",
-                "Price is below the previous 20-bar low."
-            )
-        else:
-            add(
-                "Breakout",
-                "Neutral",
-                "No 20-bar breakout detected."
-            )
-
-    if "Trend following" in active_strategies:
-        if (
-            latest["close"] > latest["MA21"]
-            and latest["MA21"] > latest["MA50"]
-        ):
-            add(
-                "Trend following",
-                "Bullish",
-                "Price and moving averages show upward alignment."
-            )
-        elif (
-            latest["close"] < latest["MA21"]
-            and latest["MA21"] < latest["MA50"]
-        ):
-            add(
-                "Trend following",
-                "Bearish",
-                "Price and moving averages show downward alignment."
-            )
-        else:
-            add(
-                "Trend following",
-                "Neutral",
-                "Trend alignment is mixed."
-            )
-
-    return results
-
-# ---------------- LOAD MARKET DATA ----------------
-
-st.markdown("## MARKET INTELLIGENCE")
-
-if not selected_strategies:
-    st.warning("Select at least one strategy in the sidebar.")
-    st.stop()
-
-try:
-    if data_source == "Twelve Data live feed":
-        df = get_live_data(market, timeframe)
-        data_status = "LIVE DATA"
-    else:
-        df = create_demo_data(
-            market,
-            timeframe,
-            150,
-            st.session_state.refresh
-        )
-        data_status = "SIMULATED DATA"
-
-except Exception as error:
-    st.error(f"Market data unavailable: {error}")
-    st.info(
-        "Choose Demo simulation or configure your Twelve Data API key."
-    )
-    st.stop()
-
-df = calculate_indicators(df)
-
-latest = df.iloc[-1]
-previous = df.iloc[-2]
-
-price = latest["close"]
-change = price - previous["close"]
-percentage = (change / previous["close"]) * 100
-
-# ---------------- STRATEGY RESULTS ----------------
-
-results = evaluate_strategies(df, selected_strategies)
-
-bullish = sum(
-    1 for item in results if item["Condition"] == "Bullish"
-)
-
-bearish = sum(
-    1 for item in results if item["Condition"] == "Bearish"
-)
-
-neutral = sum(
-    1 for item in results if item["Condition"] == "Neutral"
-)
-
-total = len(results)
-
-if bullish > bearish:
-    overall = "BULLISH CONDITIONS"
-elif bearish > bullish:
-    overall = "BEARISH CONDITIONS"
-else:
-    overall = "MIXED / NEUTRAL"
-
-agreement = max(bullish, bearish, neutral) / total * 100
-
-# ---------------- METRIC CARDS ----------------
-
-def show_metric(column, label, value):
-    with column:
-        st.markdown(
-            f"""
-            <div class="metric">
-                <div class="metric-label">{label}</div>
-                <div class="metric-value">{value}</div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+# ---------------------- METRICS ---------------------------
 
 c1, c2, c3, c4 = st.columns(4)
 
-show_metric(c1, "MARKET PRICE", f"{price:,.5f}")
-show_metric(c2, "PRICE CHANGE", f"{change:+.5f}")
-show_metric(c3, "CHANGE %", f"{percentage:+.3f}%")
-show_metric(c4, "RSI", f"{latest['RSI']:.1f}")
+with c1:
+    st.markdown(
+        f"""<div class="metric-card">
+        <div class="metric-label">MARKET</div>
+        <div class="metric-value">{symbol}</div>
+        </div>""",
+        unsafe_allow_html=True
+    )
+
+with c2:
+    st.markdown(
+        f"""<div class="metric-card">
+        <div class="metric-label">LAST PRICE</div>
+        <div class="metric-value">{current_price:.5f}</div>
+        </div>""",
+        unsafe_allow_html=True
+    )
+
+with c3:
+    st.markdown(
+        f"""<div class="metric-card">
+        <div class="metric-label">PRICE CHANGE</div>
+        <div class="metric-value">{price_change:+.2f}%</div>
+        </div>""",
+        unsafe_allow_html=True
+    )
+
+with c4:
+    st.markdown(
+        f"""<div class="metric-card">
+        <div class="metric-label">DATA SOURCE</div>
+        <div class="metric-value" style="font-size:17px;">
+        {data_status}
+        </div></div>""",
+        unsafe_allow_html=True
+    )
 
 st.write("")
 
-# ---------------- OVERALL ANALYSIS ----------------
+# ---------------------- PRICE CHART ----------------------
 
-st.markdown("### TRADO STRATEGY CONSENSUS")
+st.markdown("## LIVE MARKET CHART")
 
-if overall == "BULLISH CONDITIONS":
-    st.success(overall)
-elif overall == "BEARISH CONDITIONS":
-    st.warning(overall)
-else:
-    st.info(overall)
+fig = go.Figure()
 
-st.progress(int(agreement))
+fig.add_trace(go.Candlestick(
+    x=market_data["datetime"],
+    open=market_data["open"],
+    high=market_data["high"],
+    low=market_data["low"],
+    close=market_data["close"],
+    name="Price"
+))
 
-a, b, c = st.columns(3)
+fig.add_trace(go.Scatter(
+    x=market_data["datetime"],
+    y=market_data["SMA20"],
+    name="SMA 20",
+    line=dict(width=1.5)
+))
 
-a.metric("Bullish conditions", bullish)
-b.metric("Bearish conditions", bearish)
-c.metric("Neutral conditions", neutral)
+fig.add_trace(go.Scatter(
+    x=market_data["datetime"],
+    y=market_data["SMA50"],
+    name="SMA 50",
+    line=dict(width=1.5)
+))
 
-st.caption(
-    "Consensus measures agreement between selected indicators. "
-    "It is not a probability of profit or a trade instruction."
+fig.update_layout(
+    template="plotly_dark",
+    height=550,
+    xaxis_rangeslider_visible=False,
+    paper_bgcolor="#070b12",
+    plot_bgcolor="#070b12",
+    margin=dict(l=10, r=10, t=30, b=10)
 )
 
-# ---------------- CHARTS ----------------
+st.plotly_chart(fig, use_container_width=True)
 
-chart_tab, strategy_tab, account_tab, system_tab = st.tabs([
-    "📊 MARKET CHART",
-    "🧠 STRATEGY ANALYSIS",
-    "🔐 ACCOUNT CENTER",
-    "⚙️ SYSTEM"
-])
+# ---------------------- STRATEGY ANALYSIS ----------------
 
-with chart_tab:
-    st.markdown("### PRICE ACTION")
+st.markdown("## SEVEN ANALYSIS ENGINES")
 
-    fig = go.Figure()
+analysis_results = []
 
-    fig.add_trace(go.Candlestick(
-        x=df["time"],
-        open=df["open"],
-        high=df["high"],
-        low=df["low"],
-        close=df["close"],
-        name="Price",
-        increasing_line_color="#00e5a0",
-        decreasing_line_color="#ff496c"
-    ))
+def add_result(name, reading, explanation):
+    analysis_results.append({
+        "Analysis Engine": name,
+        "Reading": reading,
+        "Explanation": explanation
+    })
 
-    fig.add_trace(go.Scatter(
-        x=df["time"],
-        y=df["MA9"],
-        name="MA 9",
-        line=dict(color="#00e5ff", width=1.5)
-    ))
 
-    fig.add_trace(go.Scatter(
-        x=df["time"],
-        y=df["MA21"],
-        name="MA 21",
-        line=dict(color="#ffbf47", width=1.5)
-    ))
+if strategies["Moving Average"]:
+    if latest["SMA20"] > latest["SMA50"]:
+        reading = "Positive MA alignment"
+    else:
+        reading = "Negative MA alignment"
 
-    fig.update_layout(
-        template="plotly_dark",
-        height=520,
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="#061119",
-        xaxis_rangeslider_visible=False,
-        margin=dict(l=10, r=10, t=25, b=10)
+    add_result(
+        "Moving Average",
+        reading,
+        "Compares the 20-period and 50-period averages."
     )
 
-    st.plotly_chart(fig, use_container_width=True)
 
-    st.markdown("### RSI INDICATOR")
+if strategies["RSI"]:
+    rsi_value = float(latest["RSI"])
 
-    rsi_fig = go.Figure()
+    if rsi_value >= 70:
+        reading = "High RSI"
+    elif rsi_value <= 30:
+        reading = "Low RSI"
+    else:
+        reading = "Middle RSI range"
 
-    rsi_fig.add_trace(go.Scatter(
-        x=df["time"],
-        y=df["RSI"],
-        name="RSI",
-        line=dict(color="#00e5ff", width=2)
-    ))
-
-    rsi_fig.add_hline(
-        y=70,
-        line_dash="dash",
-        line_color="#ff496c"
+    add_result(
+        "RSI",
+        reading,
+        f"Current RSI reading: {rsi_value:.2f}"
     )
 
-    rsi_fig.add_hline(
-        y=30,
-        line_dash="dash",
-        line_color="#00e5a0"
+
+if strategies["MACD"]:
+    if latest["MACD"] > latest["MACD_SIGNAL"]:
+        reading = "MACD above signal line"
+    else:
+        reading = "MACD below signal line"
+
+    add_result(
+        "MACD",
+        reading,
+        "Compares MACD with its signal line."
     )
 
-    rsi_fig.update_layout(
-        template="plotly_dark",
-        height=300,
-        yaxis=dict(range=[0, 100]),
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="#061119"
+
+if strategies["Bollinger Bands"]:
+    if current_price > latest["BB_UPPER"]:
+        reading = "Above upper band"
+    elif current_price < latest["BB_LOWER"]:
+        reading = "Below lower band"
+    else:
+        reading = "Inside Bollinger Bands"
+
+    add_result(
+        "Bollinger Bands",
+        reading,
+        "Measures price position relative to volatility bands."
     )
 
-    st.plotly_chart(rsi_fig, use_container_width=True)
 
-with strategy_tab:
-    st.markdown("### INDIVIDUAL STRATEGY RESULTS")
+if strategies["Support & Resistance"]:
+    add_result(
+        "Support & Resistance",
+        "Levels calculated",
+        (
+            f"Support: {latest['SUPPORT']:.5f} | "
+            f"Resistance: {latest['RESISTANCE']:.5f}"
+        )
+    )
 
-    result_df = pd.DataFrame(results)
 
+if strategies["Breakout"]:
+    prior_high = market_data["high"].iloc[-21:-1].max()
+    prior_low = market_data["low"].iloc[-21:-1].min()
+
+    if current_price > prior_high:
+        reading = "Above previous range"
+    elif current_price < prior_low:
+        reading = "Below previous range"
+    else:
+        reading = "Inside previous range"
+
+    add_result(
+        "Breakout",
+        reading,
+        "Compares current price with the previous 20-bar range."
+    )
+
+
+if strategies["Trend Following"]:
+    if latest["SMA20"] > latest["SMA50"]:
+        reading = "Upward average trend"
+    else:
+        reading = "Downward average trend"
+
+    add_result(
+        "Trend Following",
+        reading,
+        "Uses moving averages to describe the recent trend."
+    )
+
+
+if analysis_results:
+    results_df = pd.DataFrame(analysis_results)
     st.dataframe(
-        result_df,
+        results_df,
         use_container_width=True,
         hide_index=True
     )
+else:
+    st.warning("Select at least one analysis engine.")
 
-    st.markdown("### KEY INDICATOR VALUES")
+# ---------------------- RSI CHART ------------------------
 
-    x, y = st.columns(2)
+st.markdown("## RSI MONITOR")
 
-    x.metric("MACD", f"{latest['MACD']:.5f}")
-    y.metric("MACD SIGNAL", f"{latest['MACD_SIGNAL']:.5f}")
+rsi_fig = go.Figure()
 
-    x.metric("MA 9", f"{latest['MA9']:.5f}")
-    y.metric("MA 21", f"{latest['MA21']:.5f}")
+rsi_fig.add_trace(go.Scatter(
+    x=market_data["datetime"],
+    y=market_data["RSI"],
+    name="RSI",
+    line=dict(width=2)
+))
 
-    x.metric("SUPPORT", f"{latest['SUPPORT']:.5f}")
-    y.metric("RESISTANCE", f"{latest['RESISTANCE']:.5f}")
+rsi_fig.add_hline(y=70, line_dash="dash")
+rsi_fig.add_hline(y=30, line_dash="dash")
 
-    st.caption(
-        "Indicators use historical price data and can produce false signals."
+rsi_fig.update_layout(
+    template="plotly_dark",
+    height=300,
+    yaxis=dict(range=[0, 100]),
+    paper_bgcolor="#070b12",
+    plot_bgcolor="#070b12"
+)
+
+st.plotly_chart(rsi_fig, use_container_width=True)
+
+# ---------------------- SUPPORT LEVELS --------------------
+
+st.markdown("## MARKET LEVELS")
+
+level1, level2, level3 = st.columns(3)
+
+with level1:
+    st.metric(
+        "Support",
+        f"{latest['SUPPORT']:.5f}"
     )
 
-with account_tab:
-    st.markdown("### MULTI-BROKER ACCOUNT CENTER")
-
-    st.info(
-        "This is a view-only account setup screen. "
-        "It does not connect to broker accounts or place orders."
+with level2:
+    st.metric(
+        "Resistance",
+        f"{latest['RESISTANCE']:.5f}"
     )
 
-    st.write("Selected platform:", broker)
-    st.write("Analysis mode:", account_mode)
-
-    st.markdown("---")
-    st.markdown("### CONNECTION STATUS")
-
-    broker_list = [
-        "Exness",
-        "MetaTrader 5",
-        "Binance",
-        "Deriv",
-        "IC Markets"
-    ]
-
-    for name in broker_list:
-        st.write(f"**{name}** — Not connected")
-
-    st.markdown("---")
-
-    st.markdown("### SECURITY")
-
-    st.success("Broker passwords are not collected.")
-    st.success("No trade execution permissions are requested.")
-    st.success("No automatic orders are sent.")
-
-    st.caption(
-        "Official read-only broker integrations would need to be "
-        "implemented separately for each supported provider."
+with level3:
+    st.metric(
+        "RSI",
+        f"{latest['RSI']:.2f}"
     )
 
-with system_tab:
-    st.markdown("### SYSTEM INFORMATION")
+# ---------------------- SYSTEM STATUS ---------------------
 
-    st.write("Application: TRADO AI V8")
-    st.write("Interface: Cinematic dashboard")
-    st.write("Selected broker: " + broker)
-    st.write("Market: " + market)
-    st.write("Timeframe: " + timeframe)
-    st.write("Data status: " + data_status)
-    st.write("Strategies active: " + str(len(selected_strategies)))
-    st.write("Execution engine: Disabled")
-    st.write("Account permissions: View-only design")
+st.markdown("---")
+st.markdown("## SYSTEM STATUS")
 
-    st.markdown("---")
-    st.markdown("### DATA INFORMATION")
+status1, status2, status3 = st.columns(3)
 
-    st.write("Last candle:", str(latest["time"]))
-    st.write("Number of candles:", len(df))
-    st.write(
-        "Application time:",
-        datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    )
+with status1:
+    st.success("Dashboard operational")
 
-# ---------------- FOOTER ----------------
+with status2:
+    st.success(f"Data: {data_status}")
 
-st.markdown("""
-<br>
-<div style="
-text-align:center;
-padding:25px;
-border-top:1px solid #174b58;
-color:#69aab5;
-font-family:Orbitron;
-letter-spacing:3px;">
-TRADO AI V8
-<br><br>
-<span style="font-size:10px;letter-spacing:1px;">
-MULTI-BROKER SIGNAL INTELLIGENCE
-<br>
-EDUCATIONAL ANALYSIS • NO AUTOMATIC EXECUTION
-</span>
-</div>
-""", unsafe_allow_html=True)
+with status3:
+    st.info(f"Platform selected: {broker}")
 
+st.caption(
+    "TRADO AI V8 | Educational analysis software. "
+    "Indicators are calculations, not guaranteed predictions. "
+    "Demo prices are synthetic and may not represent real markets. "
+    "Read-only API data does not connect to a broker account."
+)
+
+if st.button("REFRESH DASHBOARD"):
+    st.cache_data.clear()
+    st.rerun()
+
+   
