@@ -1,267 +1,109 @@
+        )
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar":False})
+        st.caption("Synthetic example curve, not an account statement or performance record.")
 
-import streamlit as st
-from supabase import create_client
-
-st.set_page_config(
-    page_title="TRADO AI | Login",
-    page_icon="📈",
-    layout="centered"
-)
-
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
-.stApp {
-    background:
-      radial-gradient(circle at 10% 10%, #123b3b 0%, transparent 35%),
-      radial-gradient(circle at 90% 20%, #102b43 0%, transparent 35%),
-      #070b11;
-    font-family: Inter, sans-serif;
-}
-.block-container {
-    max-width: 650px;
-    padding-top: 3rem;
-}
-.brand {
-    text-align:center;
-    font-size:38px;
-    font-weight:800;
-    letter-spacing:9px;
-    color:#b9fff1;
-    text-shadow:0 0 25px #19d6b4;
-}
-.tag {
-    text-align:center;
-    color:#19d6b4;
-    letter-spacing:4px;
-    font-size:11px;
-    font-weight:800;
-    margin-bottom:35px;
-}
-.login-card {
-    background:linear-gradient(145deg,#121e2a,#0b131d);
-    border:1px solid #293b4b;
-    border-radius:22px;
-    padding:28px;
-    box-shadow:0 20px 65px #0008;
-}
-h2 { color:#f3f8fc; }
-p { color:#9eafbd; }
-div[data-testid="stTextInput"] input {
-    background:#09121b;
-    color:white;
-    border:1px solid #354b5e;
-    border-radius:11px;
-    min-height:48px;
-}
-div[data-testid="stTextInput"] input:focus {
-    border:1px solid #19d6b4;
-    box-shadow:0 0 0 2px #19d6b422;
-}
-div.stButton > button,
-div.stFormSubmitButton > button {
-    background:linear-gradient(100deg,#19d6b4,#56aeea);
-    color:#04110f;
-    font-weight:800;
-    border:0;
-    border-radius:11px;
-    min-height:47px;
-}
-div[data-testid="stTabs"] button {
-    color:#aebdca;
-}
-div[data-testid="stTabs"] button[aria-selected="true"] {
-    color:#19d6b4;
-}
-</style>
-""", unsafe_allow_html=True)
-
-# Supabase configuration
-try:
-    url = st.secrets["SUPABASE_URL"]
-    key = st.secrets.get(
-        "SUPABASE_ANON_KEY",
-        st.secrets.get("SUPABASE_PUBLISHABLE_KEY", "")
-    )
-    if not key:
-        raise ValueError("Missing Supabase public key")
-    supabase = create_client(url, key)
-    configured = True
-except Exception:
-    supabase = None
-    configured = False
-
-# Handle email/OAuth callback
-if configured:
-    try:
-        code = st.query_params.get("code")
-        if code:
-            result = supabase.auth.exchange_code_for_session(
-                {"auth_code": code}
+    st.markdown(" ")
+    c1, c2 = st.columns([1,1], gap="large")
+    with c1:
+        st.markdown('<div class="panel-title">Learning activity</div>', unsafe_allow_html=True)
+        examples = [
+            ("EMA 20 / EMA 50", "Moving-average comparison", "Study"),
+            ("RSI 14", "Momentum indicator basics", "Study"),
+            ("Candlestick patterns", "How to read OHLC bars", "Study"),
+            ("Risk concepts", "Volatility, spread and uncertainty", "Study"),
+        ]
+        for name, desc, tag in examples:
+            st.markdown(
+                f'<div class="activity-row"><div><div class="activity-symbol">{name}</div>'
+                f'<div class="activity-meta">{desc}</div></div>'
+                f'<div class="activity-tag">{tag}</div></div>',
+                unsafe_allow_html=True
             )
-            st.session_state["trado_user"] = result.user.email
-            st.query_params.clear()
-            st.rerun()
-    except Exception:
-        st.error("Sign-in confirmation failed. Please try again.")
-
-# Session
-if "trado_user" not in st.session_state:
-    st.session_state["trado_user"] = None
-
-st.markdown('<div class="brand">TRADO AI</div>', unsafe_allow_html=True)
-st.markdown(
-    '<div class="tag">SECURE ACCOUNT ACCESS</div>',
-    unsafe_allow_html=True
-)
-
-if st.session_state["trado_user"]:
-    st.success("You are signed in.")
-    st.write("Account:", st.session_state["trado_user"])
-    st.info("Welcome to your TRADO AI learning workspace.")
-    if st.button("Sign out", use_container_width=True):
-        try:
-            supabase.auth.sign_out()
-        except Exception:
-            pass
-        st.session_state["trado_user"] = None
-        st.rerun()
-    st.stop()
-
-st.markdown('<div class="login-card">', unsafe_allow_html=True)
-st.subheader("Welcome back")
-st.write("Sign in to your TRADO AI account.")
-
-login, signup, reset = st.tabs([
-    "Sign in", "Create account", "Reset password"
-])
-
-with login:
-    with st.form("login_form"):
-        email = st.text_input(
-            "Email address",
-            placeholder="you@example.com"
+    with c2:
+        st.markdown('<div class="panel-title">Broker platform overview</div>', unsafe_allow_html=True)
+        broker = st.selectbox("Choose a platform to view", ["MetaTrader 5", "Exness"])
+        st.markdown(
+            f'<div class="broker-chip"><div style="font-size:13px;font-weight:750;color:#edf4f8">{broker}</div>'
+            '<div class="activity-meta" style="margin-top:5px">Status: Not connected · Demo learning panel</div>'
+            '<div class="activity-meta">No username, password, investor password or OTP is requested.</div></div>',
+            unsafe_allow_html=True
         )
-        password = st.text_input(
-            "Password",
-            type="password",
-            placeholder="Enter your TRADO AI password"
-        )
-        submit = st.form_submit_button(
-            "SIGN IN SECURELY",
-            use_container_width=True
-        )
+        st.caption("This selector is informational only. TRADO does not connect to broker accounts or place orders.")
+elif page == "Markets":
+    st.subheader("Market Explorer")
+    choices = ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "XAU/USD"]
+    symbol = st.selectbox("Instrument", choices)
+    if st.button("Load / refresh data"):
+        market_data.clear()
+    with st.spinner("Requesting provider data..."):
+        df, error = market_data(symbol, DATA_KEY)
+    if df is None:
+        st.info(error)
+        st.caption("Market Explorer requires a configured Twelve Data key.")
+    else:
+        df = indicators(df)
+        last = df.iloc[-1]
+        x,y,z = st.columns(3)
+        x.metric("Latest returned close", f"{last.close:.5f}")
+        y.metric("EMA 20", f"{last.EMA20:.5f}")
+        z.metric("EMA 50", f"{last.EMA50:.5f}")
+        st.plotly_chart(make_chart(df, symbol), use_container_width=True)
+        st.caption(f"Twelve Data • 5-minute interval • Latest returned candle: {last.datetime}")
+        st.dataframe(df[["datetime","open","high","low","close","EMA20","EMA50","RSI14"]].tail(12),
+                     use_container_width=True, hide_index=True)
 
-    if submit:
-        if not email.strip() or not password:
-            st.warning("Enter your email and password.")
-        elif not configured:
-            st.error("Supabase is not configured. Add the secrets shown below.")
-        else:
+elif page == "AI Analyst":
+    st.subheader("🧠 TRADO AI Analyst")
+    st.caption("Ask for educational explanations of indicators, market structure, and financial terminology.")
+    if not OPENAI_KEY:
+        st.error("Add OPENAI_API_KEY in Streamlit Community Cloud → App settings → Secrets.")
+    else:
+        question = st.text_area("Ask TRADO AI", placeholder="Explain how EMA 20 and EMA 50 differ.")
+        if st.button("Ask TRADO AI", type="primary") and question.strip():
             try:
-                result = supabase.auth.sign_in_with_password({
-                    "email": email.strip(),
-                    "password": password
-                })
-                st.session_state["trado_user"] = result.user.email
-                st.rerun()
-            except Exception:
-                st.error(
-                    "Login failed. Check your details and confirm your email."
+                client = OpenAI(api_key=OPENAI_KEY)
+                response = client.responses.create(
+                    model=OPENAI_MODEL,
+                    instructions=(
+                        "You are TRADO AI, an educational market-learning assistant. "
+                        "Explain concepts clearly and cautiously. Do not provide personalized financial advice, "
+                        "buy/sell recommendations, trade entries/exits, leverage suggestions, or profit promises. "
+                        "Do not claim to have live market data unless data is explicitly supplied. "
+                        "Explain uncertainty and limitations. This app is demo-only and cannot execute trades."
+                    ),
+                    input=question.strip(),
+                    max_output_tokens=700,
                 )
+                st.session_state["last_ai_answer"] = response.output_text
+                st.session_state["last_ai_question"] = question.strip()
+            except Exception as e:
+                st.error(f"AI request failed ({type(e).__name__}). Check your API key, model access and API billing.")
+        if st.session_state.get("last_ai_answer"):
+            st.markdown("### TRADO AI response")
+            st.markdown(st.session_state["last_ai_answer"])
+            with st.expander("Your question"):
+                st.write(st.session_state.get("last_ai_question", ""))
 
-    st.divider()
-  
+elif page == "Learn":
+    st.subheader("Market learning library")
+    with st.expander("Candlesticks"):
+        st.write("A candlestick shows open, high, low and close prices for a time interval. It describes past data, not the future.")
+    with st.expander("Exponential moving average (EMA)"):
+        st.write("An EMA weights recent observations more heavily. It can help describe a trend, but it lags price and can mislead in sideways markets.")
+    with st.expander("Relative Strength Index (RSI)"):
+        st.write("RSI is a momentum oscillator often displayed from 0 to 100. Common thresholds are not automatic instructions to buy or sell.")
+    with st.expander("Risk and uncertainty"):
+        st.write("Prices can move unpredictably. Leverage, volatility, spreads, fees and gaps can magnify losses. This project is restricted to education and data viewing.")
+
+elif page == "Settings":
+    st.subheader("Configuration & security")
+    st.write("Add keys in Streamlit Community Cloud → your app → Settings → Secrets.")
+    st.code('OPENAI_API_KEY = "your-private-key"\nOPENAI_MODEL = "gpt-5.5"\nTWELVE_DATA_API_KEY = "optional-private-data-key"\nSMTP_HOST = "smtp.example.com"\nSMTP_PORT = "587"\nSMTP_USERNAME = "your-mailbox"\nSMTP_PASSWORD = "your-mail-app-password"\nSMTP_FROM = "your-mailbox@example.com"', language="toml")
+    st.write(f"OpenAI key: {'Configured' if OPENAI_KEY else 'Missing'}")
+    st.write(f"Market data key: {'Configured' if DATA_KEY else 'Missing (optional)'}")
+    st.write(f"Model: {OPENAI_MODEL}")
+    st.error("Never commit API keys or SMTP credentials to GitHub. TRADO does not collect broker passwords or connect to live accounts.")
+
 st.divider()
-st.write("Or continue with")
+st.caption("TRADO AI v7.0 • Educational demo • No broker login • No trade execution")
 
-google_col, apple_col = st.columns(2)
-
-with google_col:
-    if st.button("🌐 Continue with Google", use_container_width=True):
-        if configured:
-            try:
-                result = supabase.auth.sign_in_with_oauth({
-                    "provider": "google",
-                    "options": {"redirect_to": st.secrets["APP_URL"]}
-                })
-                st.link_button("Continue with Google", result.url)
-            except Exception:
-                st.error("Google sign-in is not configured.")
-
-with apple_col:
-    if st.button(" Continue with Apple", use_container_width=True):
-        if configured:
-            try:
-                result = supabase.auth.sign_in_with_oauth({
-                    "provider": "apple",
-                    "options": {"redirect_to": st.secrets["APP_URL"]}
-                })
-                st.link_button("Continue with Apple", result.url)
-            except Exception:
-                st.error("Apple sign-in is not configured.")
-
-    with st.form("signup_form"):
-        new_email = st.text_input("Email address")
-        new_password = st.text_input(
-            "Create password", type="password"
-        )
-        confirm = st.text_input(
-            "Confirm password", type="password"
-        )
-        create = st.form_submit_button(
-            "CREATE ACCOUNT",
-            use_container_width=True
-        )
-
-    if create:
-        if not configured:
-            st.error("Connect Supabase before creating an account.")
-        elif not new_email.strip() or not new_password:
-            st.warning("Complete all fields.")
-        elif len(new_password) < 8:
-            st.warning("Use at least 8 characters.")
-        elif new_password != confirm:
-            st.error("Your passwords do not match.")
-        else:
-            try:
-                supabase.auth.sign_up({
-                    "email": new_email.strip(),
-                    "password": new_password
-                })
-                st.success(
-                    "Account created. Check your email for verification."
-                )
-            except Exception:
-                st.error("Account creation failed. Check your details.")
-
-with reset:
-    with st.form("reset_form"):
-        reset_email = st.text_input("Your account email")
-        send = st.form_submit_button(
-            "SEND RESET EMAIL",
-            use_container_width=True
-        )
-
-    if send:
-        if configured and reset_email.strip():
-            try:
-                supabase.auth.reset_password_for_email(
-                    reset_email.strip()
-                )
-                st.success("Check your email for password-reset instructions.")
-            except Exception:
-                st.error("Could not send the reset email.")
-        else:
-            st.warning("Enter your email and configure Supabase.")
-
-st.markdown('</div>', unsafe_allow_html=True)
-
-if not configured:
-    st.warning(
-        "Authentication needs configuration. Add your Supabase URL "
-        "and public key in Streamlit Secrets."
-    )
-
-st.caption("TRADO AI • Secure account access")
