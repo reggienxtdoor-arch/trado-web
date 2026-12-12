@@ -1,4 +1,4 @@
-        )
+              )
         st.plotly_chart(fig, use_container_width=True, config={"displayModeBar":False})
         st.caption("Synthetic example curve, not an account statement or performance record.")
 
@@ -106,4 +106,3 @@ elif page == "Settings":
 
 st.divider()
 st.caption("TRADO AI v7.0 • Educational demo • No broker login • No trade execution")
-
